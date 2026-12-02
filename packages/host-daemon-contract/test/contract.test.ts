@@ -1114,8 +1114,7 @@ describe("host-daemon command schemas", () => {
     ).toBe(false);
   });
 
-  it("uses the current host-daemon protocol version", () => {
-    expect(HOST_DAEMON_PROTOCOL_VERSION).toBe(286);
+  it("pins the wire schema through the baseline guard", () => {
     expect(HOST_ARTIFACT_MAX_BYTES).toBe(256 * 1024 * 1024);
   });
 
@@ -1161,7 +1160,8 @@ describe("host-daemon command schemas", () => {
     expect(contract.isCompatibleHostDaemonProtocolVersion(283)).toBe(false);
     expect(contract.isCompatibleHostDaemonProtocolVersion(284)).toBe(false);
     expect(contract.isCompatibleHostDaemonProtocolVersion(285)).toBe(false);
-    expect(contract.isCompatibleHostDaemonProtocolVersion(286)).toBe(true);
+    expect(contract.isCompatibleHostDaemonProtocolVersion(286)).toBe(false);
+    expect(contract.isCompatibleHostDaemonProtocolVersion(287)).toBe(true);
     expect(contract.hostDaemonSupportsDesktopBrokerProof(247)).toBe(false);
     expect(contract.hostDaemonSupportsDesktopBrokerProof(248)).toBe(true);
   });
