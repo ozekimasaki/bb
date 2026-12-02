@@ -306,6 +306,7 @@ let dynamicToolBridgePromise: Promise<AcpDynamicToolBridge> | null = null;
 
 const THREAD_STOP_CANCEL_TIMEOUT_MS = 4_000;
 const SHUTDOWN_CANCEL_TIMEOUT_MS = 1_500;
+const DYNAMIC_TOOL_BRIDGE_CLOSE_TIMEOUT_MS = 2_000;
 const AGENT_TURN_QUIET_MS = 5_000;
 const SESSION_BUSY_QUIET_MS = 2_000;
 const SESSION_BUSY_MAX_WAITS = 300;
@@ -4589,12 +4590,34 @@ async function stopAllSessions(): Promise<void> {
   const dynamicToolBridge = dynamicToolBridgePromise
     ? await dynamicToolBridgePromise.catch(() => null)
     : null;
-  await new Promise<void>((resolveClose) => {
-    if (!dynamicToolBridge) {
+  if (dynamicToolBridge) {
+    await closeDynamicToolBridgeServer(dynamicToolBridge.server);
+  }
+}
+
+interface ClosableBridgeServer {
+  close(callback?: (error?: Error) => void): unknown;
+  closeAllConnections?(): void;
+}
+
+export function closeDynamicToolBridgeServer(
+  server: ClosableBridgeServer,
+  timeoutMs: number = DYNAMIC_TOOL_BRIDGE_CLOSE_TIMEOUT_MS,
+): Promise<void> {
+  return new Promise((resolveClose) => {
+    let settled = false;
+    const finish = () => {
+      if (settled) {
+        return;
+      }
+      settled = true;
+      clearTimeout(timer);
       resolveClose();
-      return;
-    }
-    dynamicToolBridge.server.close(() => resolveClose());
+    };
+    const timer = setTimeout(finish, timeoutMs);
+    timer.unref();
+    server.close(finish);
+    server.closeAllConnections?.();
   });
 }
 
