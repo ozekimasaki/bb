@@ -3,10 +3,20 @@ import type { ServerLocale } from "./locale.js";
 
 export {
   normalizeServerLocale,
+  resolveEnvironmentLocale,
   resolveServerLocale,
   SUPPORTED_SERVER_LOCALES,
   type ServerLocale,
 } from "./locale.js";
+export {
+  readUiLocalePreference,
+  resolveEffectiveUiLocale,
+  resolveExplicitUiLocale,
+  resolveUiLocale,
+  resolveUiLocaleState,
+  type ResolvedUiLocale,
+  type UiLocalePreference,
+} from "./ui-locale.js";
 
 const extraJaMessages: Readonly<Record<string, string>> = {
   "Internal server error": "サーバー内部エラーが発生しました",

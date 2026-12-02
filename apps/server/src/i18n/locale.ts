@@ -18,6 +18,16 @@ interface ResolveServerLocaleArgs {
   env?: Readonly<Record<string, string | undefined>>;
 }
 
+export function resolveEnvironmentLocale(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): ServerLocale | null {
+  for (const value of [env.BB_LANG, env.LC_ALL, env.LC_MESSAGES, env.LANG]) {
+    const locale = normalizeServerLocale(value);
+    if (locale) return locale;
+  }
+  return null;
+}
+
 export function resolveServerLocale({
   acceptLanguage,
   env = process.env,
@@ -31,9 +41,5 @@ export function resolveServerLocale({
     const locale = normalizeServerLocale(tag);
     if (locale) return locale;
   }
-  for (const value of [env.BB_LANG, env.LC_ALL, env.LC_MESSAGES, env.LANG]) {
-    const locale = normalizeServerLocale(value);
-    if (locale) return locale;
-  }
-  return "en";
+  return resolveEnvironmentLocale(env) ?? "en";
 }

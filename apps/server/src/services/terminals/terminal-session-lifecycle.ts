@@ -33,6 +33,7 @@ import type {
   UpdateTerminalRequest,
 } from "@bb/server-contract";
 import { ApiError } from "../../errors.js";
+import { resolveExplicitUiLocale } from "../../i18n/index.js";
 import type { AppDeps, ServerLogger } from "../../types.js";
 import { assertUsableHostId } from "../hosts/primary-host.js";
 import {
@@ -769,16 +770,29 @@ export class TerminalSessionLifecycle {
       title: args.title,
     });
     const requestId = randomUUID();
+    const contributedEnv = await resolveHostEnvironment(this.options, {
+      hostId: launchTarget.hostId,
+      projectId:
+        launchTarget.environmentId === null
+          ? null
+          : requireEnvironment(this.options.db, launchTarget.environmentId)
+              .projectId,
+    });
+    const explicitLocale = resolveExplicitUiLocale(this.options);
     const openMessage: HostDaemonServerWsMessage = {
       type: "terminal.open",
-      contributedEnv: await resolveHostEnvironment(this.options, {
-        hostId: launchTarget.hostId,
-        projectId:
-          launchTarget.environmentId === null
-            ? null
-            : requireEnvironment(this.options.db, launchTarget.environmentId)
-                .projectId,
-      }),
+      contributedEnv:
+        explicitLocale === null
+          ? contributedEnv
+          : [
+              ...contributedEnv.filter((entry) => entry.name !== "BB_LANG"),
+              {
+                name: "BB_LANG",
+                value: explicitLocale,
+                source: { core: "machine-environment" },
+                reason: "Interface language from Settings > General",
+              },
+            ],
       requestId,
       terminalId: startingSession.id,
       ...(args.threadId !== null ? { threadId: args.threadId } : {}),

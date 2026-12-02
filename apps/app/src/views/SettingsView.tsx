@@ -4,6 +4,7 @@ import { MobileAppSection } from "@/components/settings/MobileAppSection";
 import { MachineEnvironmentSettings } from "@/components/settings/MachineEnvironmentSettings";
 import { MachineAccessSettings } from "@/components/settings/MachineAccessSettings";
 import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useAtom } from "jotai";
 import { Navigate, useLocation, matchPath } from "react-router-dom";
 import "@bb/shared-ui/icon-extended";
 import {
@@ -58,7 +59,9 @@ import {
 } from "@/components/settings/PluginChoiceSettings";
 import { SplitDimmingSetting } from "@/components/settings/SplitDimmingSetting";
 import { useSettingsNavState } from "@/components/settings/settings-nav";
-import { getUiLocale, setUiLocale, tr } from "@/lib/ui-i18n";
+import { getUiLocale, setUiLocale, tr, type UiLocale } from "@/lib/ui-i18n";
+import { appLocalePreferenceAtom } from "@/lib/app-locale-preference";
+import { waitForUiPreferenceWrites } from "@/lib/ui-preferences/ui-preferences-sync";
 import { useRevealSettingsSearchTarget } from "@/components/settings/useRevealSettingsSearchTarget";
 import { PluginsOverview } from "@/components/plugin/PluginsOverview";
 import { PluginDetailPaneView } from "@/views/ToolsView";
@@ -266,6 +269,11 @@ const FAVICON_COLOR_LABELS: Record<FaviconColorPreference, string> = {
   teal: tr("Teal"),
   yellow: tr("Yellow"),
 };
+
+const UI_LOCALE_OPTIONS: readonly { label: string; value: UiLocale }[] = [
+  { label: "English", value: "en" },
+  { label: "日本語", value: "ja" },
+];
 
 const SETTINGS_DROPDOWN_TRIGGER_CLASS =
   "h-7 w-full justify-between border-border/60 bg-card px-2 text-xs @min-[36rem]/settings:w-36";
@@ -913,28 +921,64 @@ export function GeneralSettingsSection({
   const localhostRewriteDescription = localhostLinkRewriteDescription(
     typeof window === "undefined" ? undefined : window.location.hostname,
   );
+  const [localePreference, setLocalePreference] = useAtom(
+    appLocalePreferenceAtom,
+  );
+  const uiLocale =
+    localePreference === "auto" ? getUiLocale() : localePreference;
+  const selectedLocaleLabel =
+    UI_LOCALE_OPTIONS.find((option) => option.value === uiLocale)?.label ??
+    "English";
+  const selectLocale = async (next: UiLocale) => {
+    setLocalePreference(next);
+    setUiLocale(next);
+    await waitForUiPreferenceWrites();
+    window.location.reload();
+  };
   return (
     <>
       <SettingsSection title="Language">
         <SettingsWithControl
           label="Interface language"
-          description="Applies to the bb app. The CLI follows --lang or BB_LANG."
+          description="Applies to the app, server messages, and new terminals. Overrides BB_LANG and locale environment variables."
         >
-          <div className="flex gap-2">
-            {(["en", "ja"] as const).map((locale) => (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
               <Button
-                key={locale}
-                variant={getUiLocale() === locale ? "default" : "outline"}
+                variant="outline"
                 size="sm"
-                onClick={() => {
-                  setUiLocale(locale);
-                  window.location.reload();
-                }}
+                className={SETTINGS_DROPDOWN_TRIGGER_CLASS}
+                aria-label="Interface language"
               >
-                {locale === "ja" ? "日本語" : "English"}
+                {selectedLocaleLabel}
+                <Icon
+                  name="ChevronDown"
+                  className="size-3.5 text-muted-foreground"
+                />
               </Button>
-            ))}
-          </div>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              align="end"
+              className={SETTINGS_DROPDOWN_CONTENT_CLASS}
+            >
+              {UI_LOCALE_OPTIONS.map((option) => (
+                <DropdownMenuItem
+                  key={option.value}
+                  onSelect={() => void selectLocale(option.value)}
+                >
+                  {option.label}
+                  <Icon
+                    name="Check"
+                    className={cn(
+                      "ml-auto",
+                      uiLocale !== option.value && "opacity-0",
+                      COARSE_POINTER_ICON_SIZE_CLASS,
+                    )}
+                  />
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </SettingsWithControl>
       </SettingsSection>
 

@@ -32,7 +32,12 @@ import { readFile, stat } from "node:fs/promises";
 import { performance } from "node:perf_hooks";
 import { extname, join, resolve } from "node:path";
 import { Hono } from "hono";
-import { resolveServerLocale } from "./i18n/index.js";
+import {
+  resolveEffectiveUiLocale,
+  resolveServerLocale,
+  resolveUiLocaleState,
+  type ResolvedUiLocale,
+} from "./i18n/index.js";
 import {
   APP_SHELL_PLUGIN_LIST_ELEMENT_ID,
   terminalWebSocketQuerySchema,
@@ -304,6 +309,10 @@ export function registerStaticAppRoutes(
   app: Hono,
   staticDir: string,
   renderShellHead: () => string,
+  resolveLocale: () => ResolvedUiLocale = () => ({
+    explicit: null,
+    locale: resolveServerLocale(),
+  }),
 ): void {
   const root = resolve(staticDir);
   const shellPath = join(root, "index.html");
@@ -312,12 +321,17 @@ export function registerStaticAppRoutes(
     ifNoneMatchHeader: string | undefined,
   ): Promise<Response> => {
     const template = await readFile(shellPath, "utf8");
-    const locale = resolveServerLocale();
-    const html = template.replace(
-      "</head>",
-      () =>
-        `<script>window.__BB_LOCALE__=${JSON.stringify(locale)}</script>${renderShellHead()}</head>`,
-    );
+    const { explicit, locale } = resolveLocale();
+    const scripts = `<script>window.__BB_LOCALE__=${JSON.stringify(locale)}</script>${
+      explicit === null
+        ? ""
+        : `<script>window.__BB_UI_LOCALE__=${JSON.stringify(explicit)}</script>`
+    }`;
+    const html = template
+      .replace(/<html\b[^>]*>/u, (tag) =>
+        tag.replace(/lang="[^"]*"/u, `lang="${locale}"`),
+      )
+      .replace("</head>", () => `${scripts}${renderShellHead()}</head>`);
     const etag = `W/"${createHash("sha256").update(html).digest("hex").slice(0, 32)}"`;
     const headers = new Headers();
     headers.set("cache-control", STATIC_INDEX_CACHE_CONTROL);
@@ -547,7 +561,11 @@ export function createApp(
       await compressApiJson(context, next);
     });
   });
-  app.onError(createServerErrorHandler(deps.logger));
+  app.onError(
+    createServerErrorHandler(deps.logger, (acceptLanguage) =>
+      resolveEffectiveUiLocale(deps, { acceptLanguage }),
+    ),
+  );
   app.get("/health", async (context) => {
     const serverMove = await readServerMoveHealth({
       dataDir: deps.config.dataDir,
@@ -1060,10 +1078,14 @@ export function createApp(
   );
 
   if (options?.staticDir) {
-    registerStaticAppRoutes(app, options.staticDir, () =>
-      renderJsonScriptElement(APP_SHELL_PLUGIN_LIST_ELEMENT_ID, {
-        plugins: pluginService.list(),
-      } satisfies PluginListResponse),
+    registerStaticAppRoutes(
+      app,
+      options.staticDir,
+      () =>
+        renderJsonScriptElement(APP_SHELL_PLUGIN_LIST_ELEMENT_ID, {
+          plugins: pluginService.list(),
+        } satisfies PluginListResponse),
+      () => resolveUiLocaleState(deps),
     );
   } else {
     app.get("/", (context) => context.text("bb server"));

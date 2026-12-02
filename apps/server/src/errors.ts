@@ -93,7 +93,12 @@ interface FailedRequest {
   path: string;
 }
 
-export function createServerErrorHandler(logger: ServerLogger): ErrorHandler {
+export function createServerErrorHandler(
+  logger: ServerLogger,
+  resolveLocale: (acceptLanguage: string | undefined) => ServerLocale = (
+    acceptLanguage,
+  ) => resolveServerLocale({ acceptLanguage }),
+): ErrorHandler {
   return (error, context) =>
     errorToResponse(
       error,
@@ -102,9 +107,7 @@ export function createServerErrorHandler(logger: ServerLogger): ErrorHandler {
         method: context.req.method,
         path: context.req.path,
       },
-      resolveServerLocale({
-        acceptLanguage: context.req.header("accept-language"),
-      }),
+      resolveLocale(context.req.header("accept-language")),
     );
 }
 

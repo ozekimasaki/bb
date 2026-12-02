@@ -52,6 +52,7 @@ const sidebarHiddenGroupsSchema = z
   .transform((value) => [...new Set(value)]);
 
 export const UI_PREFERENCE_KEYS = [
+  "ui.locale",
   "sidebar.organizationMode",
   "sidebar.threadGrouping.environment",
   "sidebar.chronologicalSort",
@@ -102,6 +103,11 @@ function defineUiPreference<Schema extends z.ZodTypeAny>(
 }
 
 export const uiPreferenceDefinitions = {
+  "ui.locale": defineUiPreference(
+    z.enum(["auto", "en", "ja"]),
+    "auto",
+    "Interface language for the app, server messages, and new terminals: auto follows BB_LANG, then LC_ALL, LC_MESSAGES, and LANG, then English; en and ja override that environment.",
+  ),
   "sidebar.organizationMode": defineUiPreference(
     sidebarOrganizationModeSchema,
     "chronological",

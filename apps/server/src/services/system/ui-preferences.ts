@@ -53,7 +53,9 @@ function toEntry<Key extends UiPreferenceKey>(
     : defaultEntry;
 }
 
-export function readUiPreferences(deps: AppDeps): UiPreferenceEntries {
+export function readUiPreferences(
+  deps: Pick<AppDeps, "db">,
+): UiPreferenceEntries {
   const defaults = new Map(
     listStoredUiPreferenceDefaults(deps.db).map((row) => [
       row.key,

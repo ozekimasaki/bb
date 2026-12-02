@@ -43,6 +43,17 @@ export const SETTINGS_SEARCH_INDEX: Record<
     keywords: ["preferences"],
     settings: [
       {
+        title: "Interface language",
+        keywords: [
+          "language",
+          "locale",
+          "english",
+          "japanese",
+          "日本語",
+          "display language",
+        ],
+      },
+      {
         title: "Navigate to threads on creation",
         keywords: ["new thread", "open", "background"],
       },

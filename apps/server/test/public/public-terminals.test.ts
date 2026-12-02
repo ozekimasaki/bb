@@ -5,6 +5,7 @@ import {
   getAppSettings,
   getTerminalSession,
   listTerminalSessions,
+  overwriteStoredUiPreference,
   setAppSettings,
   updateTerminalSession,
   updateTerminalSessions,
@@ -472,6 +473,42 @@ describe("public terminal routes", () => {
     } finally {
       resolve.mockRestore();
     }
+  });
+
+  it("passes an explicit interface language to new terminals", async () => {
+    const fixture = await createTerminalRouteFixture();
+    harnesses.push(fixture.harness);
+    await replaceMachineEnvironment(
+      fixture.harness.db,
+      fixture.harness.config.dataDir,
+      {
+        variables: [{ name: "BB_LANG", value: "en", note: null }],
+      },
+    );
+    overwriteStoredUiPreference(fixture.harness.db, {
+      key: "ui.locale",
+      valueJson: JSON.stringify("ja"),
+    });
+
+    const pending = await startPendingTerminalOpen(fixture);
+    expect(pending.openMessage.contributedEnv).toEqual(
+      expect.arrayContaining([
+        {
+          name: "BB_LANG",
+          value: "ja",
+          source: { core: "machine-environment" },
+          reason: "Interface language from Settings > General",
+        },
+      ]),
+    );
+    expect(
+      pending.openMessage.contributedEnv.filter(
+        (entry) => entry.name === "BB_LANG",
+      ),
+    ).toHaveLength(1);
+
+    acknowledgeTerminalOpen(fixture, pending.openMessage);
+    expect((await pending.responsePromise).status).toBe(201);
   });
 
   it("lists terminal sessions for a thread", async () => {

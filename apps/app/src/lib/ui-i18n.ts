@@ -13,10 +13,10 @@ let locale: UiLocale | undefined;
 
 function currentMessages(): Readonly<Record<string, string>> {
   return (
-    (globalThis as Record<string, unknown>)[MESSAGES_GLOBAL_KEY] as
+    ((globalThis as Record<string, unknown>)[MESSAGES_GLOBAL_KEY] as
       | Readonly<Record<string, string>>
-      | undefined
-  ) ?? messages;
+      | undefined) ?? messages
+  );
 }
 
 function normalize(value: unknown): UiLocale | null {
@@ -31,6 +31,11 @@ function normalize(value: unknown): UiLocale | null {
 function injectedLocale(): UiLocale | null {
   if (typeof window === "undefined") return null;
   return normalize((window as { __BB_LOCALE__?: unknown }).__BB_LOCALE__);
+}
+
+function explicitInjectedLocale(): UiLocale | null {
+  if (typeof window === "undefined") return null;
+  return normalize((window as { __BB_UI_LOCALE__?: unknown }).__BB_UI_LOCALE__);
 }
 
 function storedLocale(): UiLocale | null {
@@ -58,8 +63,9 @@ function browserLocale(): UiLocale | null {
 export function resolveInitialUiLocale(): UiLocale {
   return (
     queryLocale() ??
-    storedLocale() ??
+    explicitInjectedLocale() ??
     injectedLocale() ??
+    storedLocale() ??
     browserLocale() ??
     "en"
   );
@@ -94,5 +100,7 @@ export function tr(text: string): string {
   const leading = /^\s/u.test(text) ? " " : "";
   const trailing = /\s$/u.test(text) ? " " : "";
   const key = text.replace(/\s+/gu, " ").trim();
-  return leading + (currentMessages()[key] ?? jaUiMessages[key] ?? key) + trailing;
+  return (
+    leading + (currentMessages()[key] ?? jaUiMessages[key] ?? key) + trailing
+  );
 }

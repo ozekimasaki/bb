@@ -112,8 +112,8 @@ export const jaUiMessages: Readonly<Record<string, string>> = {
   "Another plugin uses this ID": "別のプラグインがこのIDを使用します",
   "App links": "アプリリンク",
   Appearance: "外観",
-  "Applies to the bb app. The CLI follows --lang or BB_LANG.":
-    "bbアプリに適用されます。CLIは--langまたはBB_LANGに従います。",
+  "Applies to the app, server messages, and new terminals. Overrides BB_LANG and locale environment variables.":
+    "アプリ、サーバーメッセージ、新しいターミナルに適用されます。BB_LANG とロケール環境変数より優先されます。",
   "Approval needed": "承認が必要です",
   "Approve for me": "自分の代わりに承認",
   Archive: "アーカイブ",

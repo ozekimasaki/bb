@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { registerStaticAppRoutes, renderJsonScriptElement } from "./server.js";
+import { resolveServerLocale } from "./i18n/index.js";
 
 function scriptJson(html: string): unknown {
   const match =
@@ -17,6 +18,7 @@ describe("app shell serving", () => {
   let dir: string;
   let app: Hono;
   let shellHead: string;
+  let explicitLocale: "en" | "ja" | null;
 
   const localeScript = (locale: string) =>
     `<script>window.__BB_LOCALE__="${locale}"</script>`;
@@ -26,11 +28,20 @@ describe("app shell serving", () => {
     vi.stubEnv("LC_ALL", "");
     vi.stubEnv("LC_MESSAGES", "");
     vi.stubEnv("LANG", "");
+    explicitLocale = null;
     dir = await mkdtemp(join(tmpdir(), "bb-static-shell-"));
     await writeFile(join(dir, "index.html"), shellHtml);
     shellHead = '<meta name="bb-test" content="one">';
     app = new Hono();
-    registerStaticAppRoutes(app, dir, () => shellHead);
+    registerStaticAppRoutes(
+      app,
+      dir,
+      () => shellHead,
+      () =>
+        explicitLocale === null
+          ? { explicit: null, locale: resolveServerLocale() }
+          : { explicit: explicitLocale, locale: explicitLocale },
+    );
   });
 
   afterEach(() => {
@@ -122,6 +133,29 @@ describe("app shell serving", () => {
 
     expect(html).toContain(
       `<script>window.__BB_LOCALE__="ja"</script><meta name="bb-test" content="one">`,
+    );
+  });
+
+  it("applies an explicit UI locale over BB_LANG and sets the html lang", async () => {
+    await writeFile(
+      join(dir, "index.html"),
+      '<!doctype html><html lang="en" class="bb-app-shell-root"><head><title>bb</title></head><body></body></html>',
+    );
+
+    vi.stubEnv("BB_LANG", "en");
+    explicitLocale = "ja";
+    const jaHtml = await (await app.request("/")).text();
+    expect(jaHtml).toContain('<html lang="ja" class="bb-app-shell-root">');
+    expect(jaHtml).toContain(
+      '<script>window.__BB_LOCALE__="ja"</script><script>window.__BB_UI_LOCALE__="ja"</script>',
+    );
+
+    vi.stubEnv("BB_LANG", "ja");
+    explicitLocale = "en";
+    const enHtml = await (await app.request("/")).text();
+    expect(enHtml).toContain('<html lang="en" class="bb-app-shell-root">');
+    expect(enHtml).toContain(
+      '<script>window.__BB_LOCALE__="en"</script><script>window.__BB_UI_LOCALE__="en"</script>',
     );
   });
 
